@@ -1976,9 +1976,13 @@ export function createMitmProxy(options: MitmProxyOptions): MitmProxy {
       return;
     }
     if (parsed) {
-      // Valid proxy request but domain not in allowlist
+      // Valid proxy request but domain not in allowlist. Log host and port
+      // only, like the CONNECT denial: the path and query can carry secrets.
+      // The body names the cause so an agent seeing the 403 doesn't mistake
+      // it for the upstream server refusing the request.
+      logger.info(`[mitm-proxy] DENIED ${req.method} ${parsed.hostname}:${parsed.port} (plain HTTP)`);
       res.writeHead(403, { 'Content-Type': 'text/plain' });
-      res.end('Forbidden');
+      res.end(`Forbidden: ${parsed.hostname} is not on the IronCurtain proxy allowlist\n`);
       return;
     }
     // Not a proxy request (relative URL) — reject
