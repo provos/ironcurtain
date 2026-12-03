@@ -3,7 +3,7 @@ import * as http from 'node:http';
 import type { Socket } from 'node:net';
 import * as tls from 'node:tls';
 import * as crypto from 'node:crypto';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { loadOrCreateCA, type CertificateAuthority } from '../src/docker/ca.js';
@@ -24,6 +24,7 @@ import { DENY_ALL_VALIDATOR, createPackageValidator } from '../src/docker/packag
 import { generateFakeKey } from '../src/docker/fake-keys.js';
 import type { DestinationBoundRequest, OutboundTransport } from '../src/docker/outbound-transport.js';
 import { createRegistryEgressGuard } from '../src/docker/registry-egress-proxy.js';
+import * as logger from '../src/logger.js';
 
 // Mock node:https so a single test can observe the upstream target of a
 // registry forward. The default wraps the real implementation (call-through),
@@ -856,30 +857,46 @@ describe('MitmProxy', () => {
   });
 
   it('returns 403 for plain HTTP proxy requests to non-passthrough domains', async () => {
-    proxy = createMitmProxy({
-      socketPath,
-      ca,
-      providers: [{ config: testProvider, fakeKey, realKey }],
-    });
-    await proxy.start();
+    const logFile = join(tempDir, 'proxy.log');
+    logger.setup({ logFilePath: logFile });
+    try {
+      proxy = createMitmProxy({
+        socketPath,
+        ca,
+        providers: [{ config: testProvider, fakeKey, realKey }],
+      });
+      await proxy.start();
 
-    const statusCode = await new Promise<number>((resolve, reject) => {
-      const req = http.request(
-        {
-          socketPath,
-          method: 'GET',
-          path: 'http://unknown-domain.example.com/some/path',
-        },
-        (res) => {
-          resolve(res.statusCode ?? 0);
-          res.resume();
-        },
-      );
-      req.on('error', reject);
-      req.end();
-    });
+      const { statusCode, body } = await new Promise<{ statusCode: number; body: string }>((resolve, reject) => {
+        const req = http.request(
+          {
+            socketPath,
+            method: 'GET',
+            path: 'http://unknown-domain.example.com/some/path?token=s3cret',
+          },
+          (res) => {
+            let data = '';
+            res.setEncoding('utf8');
+            res.on('data', (chunk: string) => (data += chunk));
+            res.on('end', () => resolve({ statusCode: res.statusCode ?? 0, body: data }));
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
 
-    expect(statusCode).toBe(403);
+      expect(statusCode).toBe(403);
+      expect(body).toMatch(/^Forbidden/);
+      expect(body).toContain('unknown-domain.example.com is not on the IronCurtain proxy allowlist');
+
+      const log = readFileSync(logFile, 'utf-8');
+      expect(log).toContain('[mitm-proxy] DENIED GET unknown-domain.example.com:80 (plain HTTP)');
+      // Path and query stay out of the log; they can carry credentials.
+      expect(log).not.toContain('s3cret');
+      expect(log).not.toContain('/some/path');
+    } finally {
+      logger.teardown();
+    }
   });
 
   it('forwards plain HTTP proxy requests to passthrough domains', async () => {

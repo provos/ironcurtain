@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - Add Parallel Search as an opt-in `web_search` provider that works without a Parallel API key.
 
+### Fixes
+
+- The MITM proxy now logs plain-HTTP requests it refuses, as it already did for CONNECT, and the 403 body says the host isn't on the proxy allowlist (#556).
+
 ## [0.14.0] - 2026-09-21
 
 ### Features
