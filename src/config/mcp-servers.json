@@ -60,5 +60,26 @@
         ]
       }
     }
+  },
+  "floo": {
+    "description": "Floo - build and run production web apps with your agent: hosting, Postgres, auth, scheduled jobs and storage, managed through MCP",
+    "command": "npx",
+    "args": [
+      "-y",
+      "mcp-remote",
+      "https://api.getfloo.com/mcp",
+      "--header",
+      "Authorization: Bearer ${FLOO_KEY}"
+    ],
+    "env": {},
+    "_comment": "Floo's MCP server is remote (Streamable HTTP); mcp-remote bridges it to stdio and substitutes FLOO_KEY from the environment (injected from serverCredentials.floo) into the Authorization header. npm registry domains are needed for the initial npx -y install of mcp-remote. Docs: https://getfloo.com/docs/guides/mcp",
+    "sandbox": {
+      "filesystem": {
+        "denyRead": ["~/.gnupg", "~/.aws", "~/.ssh"]
+      },
+      "network": {
+        "allowedDomains": ["api.getfloo.com", "registry.npmjs.org", "*.npmjs.org"]
+      }
+    }
   }
 }
