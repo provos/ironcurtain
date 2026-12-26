@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixes
 
-- The MITM proxy now logs plain-HTTP requests it refuses, as it already did for CONNECT, and the 403 body says the host isn't on the proxy allowlist (#556).
+- The MITM proxy now logs plain-HTTP denials, explains the reason in the 403 response, and points agents to `add_proxy_domain` for eligible domains (#556).
 
 ## [0.14.0] - 2026-09-21
 

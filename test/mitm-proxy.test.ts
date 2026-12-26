@@ -100,6 +100,19 @@ function sendConnect(
   });
 }
 
+function sendPlainHttpRequest(socketPath: string, path: string): Promise<{ statusCode: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const req = http.get({ socketPath, path }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk: string) => (body += chunk));
+      res.on('end', () => resolve({ statusCode: res.statusCode ?? 0, body }));
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+  });
+}
+
 /**
  * Performs a TLS handshake on an already-CONNECT'd socket,
  * then sends an HTTP request over it.
@@ -867,27 +880,15 @@ describe('MitmProxy', () => {
       });
       await proxy.start();
 
-      const { statusCode, body } = await new Promise<{ statusCode: number; body: string }>((resolve, reject) => {
-        const req = http.request(
-          {
-            socketPath,
-            method: 'GET',
-            path: 'http://unknown-domain.example.com/some/path?token=s3cret',
-          },
-          (res) => {
-            let data = '';
-            res.setEncoding('utf8');
-            res.on('data', (chunk: string) => (data += chunk));
-            res.on('end', () => resolve({ statusCode: res.statusCode ?? 0, body: data }));
-          },
-        );
-        req.on('error', reject);
-        req.end();
-      });
+      const { statusCode, body } = await sendPlainHttpRequest(
+        socketPath,
+        'http://unknown-domain.example.com/some/path?token=s3cret',
+      );
 
       expect(statusCode).toBe(403);
       expect(body).toMatch(/^Forbidden/);
       expect(body).toContain('unknown-domain.example.com is not on the IronCurtain proxy allowlist');
+      expect(body).toContain('Use add_proxy_domain with the domain and a justification to request human approval.');
 
       const log = readFileSync(logFile, 'utf-8');
       expect(log).toContain('[mitm-proxy] DENIED GET unknown-domain.example.com:80 (plain HTTP)');
@@ -897,6 +898,18 @@ describe('MitmProxy', () => {
     } finally {
       logger.teardown();
     }
+  });
+
+  it.each(['127.0.0.1', 'localhost'])('explains why %s cannot use domain approval', async (host) => {
+    proxy = createMitmProxy({ socketPath, ca, providers: [] });
+    await proxy.start();
+
+    const { statusCode, body } = await sendPlainHttpRequest(socketPath, `http://${host}:8080/`);
+    expect(statusCode).toBe(403);
+    expect(body).toContain(
+      `${host} is not on the IronCurtain proxy allowlist. This host is ineligible for domain approval.`,
+    );
+    expect(body).not.toContain('add_proxy_domain');
   });
 
   it('forwards plain HTTP proxy requests to passthrough domains', async () => {
@@ -2657,7 +2670,7 @@ describe('MitmProxy', () => {
       socket?.destroy();
     });
 
-    it('never tunnels an unlisted host on a registry-egress listener, even when set', async () => {
+    it('denies passthrough to an unlisted host on a registry-egress listener, even when set', async () => {
       // An egress listener has no providers and no registries, so *every* host
       // would be wildcard-eligible. Passthrough must not exist in that mode:
       // the tunnel never consults the guard, so a wildcard tunnel here would be
@@ -2689,6 +2702,10 @@ describe('MitmProxy', () => {
       // Node may surface the client Socket object even for a non-2xx CONNECT
       // response. That is not an acknowledged tunnel; require it to close.
       if (socket !== null) await waitFor(() => socket.destroyed);
+
+      const plainHttp = await sendPlainHttpRequest(socketPath, 'http://random.example.com/');
+      expect(plainHttp.statusCode).toBe(403);
+      expect(plainHttp.body).toBe('Forbidden: The IronCurtain registry-egress proxy requires HTTPS.\n');
       expect(upstreamCalls).toBe(0);
     });
 
@@ -2802,23 +2819,9 @@ describe('MitmProxy', () => {
 
       // Plain HTTP to a known provider host must NOT be widened by the
       // wildcard — providers only accept their MITM/HTTPS path.
-      const statusCode = await new Promise<number>((resolve, reject) => {
-        const req = http.request(
-          {
-            socketPath,
-            method: 'GET',
-            path: 'http://api.test.com/v1/messages',
-            headers: { host: 'api.test.com' },
-          },
-          (res) => {
-            resolve(res.statusCode ?? 0);
-            res.resume();
-          },
-        );
-        req.on('error', reject);
-        req.end();
-      });
+      const { statusCode, body } = await sendPlainHttpRequest(socketPath, 'http://api.test.com/v1/messages');
       expect(statusCode).toBe(403);
+      expect(body).toBe('Forbidden: The IronCurtain proxy requires HTTPS for api.test.com.\n');
     });
 
     it('allows ws:// upgrade to an unknown host when set', async () => {
