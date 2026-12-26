@@ -1824,7 +1824,10 @@ export function createMitmProxy(options: MitmProxyOptions): MitmProxy {
     } catch {
       return `${reason} This host is ineligible for domain approval.`;
     }
-    return `${reason} Use add_proxy_domain with the domain and a justification to request human approval.`;
+    return (
+      `${reason} If this session supports human approval, use execute_code to call ` +
+      'proxy.add_proxy_domain with the domain and a justification.'
+    );
   }
 
   function forwardPlainHttpPassthrough(
