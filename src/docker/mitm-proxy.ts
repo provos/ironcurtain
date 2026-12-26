@@ -1814,6 +1814,19 @@ export function createMitmProxy(options: MitmProxyOptions): MitmProxy {
     }
   }
 
+  function plainHttpDenialReason(hostname: string): string {
+    if (!passthroughEligible) return 'The IronCurtain registry-egress proxy requires HTTPS.';
+    if (isKnownStaticHost(hostname)) return `The IronCurtain proxy requires HTTPS for ${hostname}.`;
+
+    const reason = `${hostname} is not on the IronCurtain proxy allowlist.`;
+    try {
+      validateDomain(hostname);
+    } catch {
+      return `${reason} This host is ineligible for domain approval.`;
+    }
+    return `${reason} If your session supports human review, you can request access to this domain.`;
+  }
+
   function forwardPlainHttpPassthrough(
     clientReq: http.IncomingMessage,
     clientRes: http.ServerResponse,
@@ -1976,9 +1989,10 @@ export function createMitmProxy(options: MitmProxyOptions): MitmProxy {
       return;
     }
     if (parsed) {
-      // Valid proxy request but domain not in allowlist
+      // Log host and port only: the path and query can carry secrets.
+      logger.info(`[mitm-proxy] DENIED ${req.method} ${parsed.hostname}:${parsed.port} (plain HTTP)`);
       res.writeHead(403, { 'Content-Type': 'text/plain' });
-      res.end('Forbidden');
+      res.end(`Forbidden: ${plainHttpDenialReason(parsed.hostname)}\n`);
       return;
     }
     // Not a proxy request (relative URL) — reject

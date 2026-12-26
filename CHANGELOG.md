@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - Add Parallel Search as an opt-in `web_search` provider that works without a Parallel API key.
 
+### Fixes
+
+- The MITM proxy now logs plain-HTTP denials, explains the reason in the 403 response, and points agents to domain approval where applicable (#556).
+
 ## [0.14.0] - 2026-09-21
 
 ### Features
