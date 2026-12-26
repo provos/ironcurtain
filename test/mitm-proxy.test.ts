@@ -888,10 +888,7 @@ describe('MitmProxy', () => {
       expect(statusCode).toBe(403);
       expect(body).toMatch(/^Forbidden/);
       expect(body).toContain('unknown-domain.example.com is not on the IronCurtain proxy allowlist');
-      expect(body).toContain(
-        'If this session supports human approval, use execute_code to call proxy.add_proxy_domain',
-      );
-      expect(body).toContain('with the domain and a justification');
+      expect(body).toContain('If your session supports human review, you can request access to this domain.');
 
       const log = readFileSync(logFile, 'utf-8');
       expect(log).toContain('[mitm-proxy] DENIED GET unknown-domain.example.com:80 (plain HTTP)');
@@ -912,7 +909,7 @@ describe('MitmProxy', () => {
     expect(body).toContain(
       `${host} is not on the IronCurtain proxy allowlist. This host is ineligible for domain approval.`,
     );
-    expect(body).not.toContain('add_proxy_domain');
+    expect(body).not.toContain('you can request access');
   });
 
   it('forwards plain HTTP proxy requests to passthrough domains', async () => {
