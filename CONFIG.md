@@ -56,6 +56,13 @@ Agent images do not bake in a user-specific IronCurtain CA. Each ephemeral conta
 session-mounted public CA into its system trust store at startup and also receives tool-specific trust
 environment variables. The first Docker Agent session after this upgrade may rebuild its agent image.
 
+Agent containers also receive a git identity so commits work out of the box. IronCurtain reads the host's
+effective `user.name` and `user.email` (from the workspace repository when it has a local identity, otherwise
+from the host's global git config) and installs them as the container user's `~/.gitconfig`. Only those two
+values are forwarded — credentials, signing keys, and other git configuration stay on the host. When the host
+has no usable identity, the container defaults to `IronCurtain Agent <agent@ironcurtain.local>`. Repo-local
+git config inside the workspace still takes precedence.
+
 ## Resource Limits
 
 All budget fields are nullable — set to `null` to disable the limit.

@@ -92,6 +92,7 @@ import {
   renderAptProxyConfig,
   stageRuntimeTrust,
 } from './runtime-trust.js';
+import { resolveHostGitIdentity, stageGitIdentity } from './git-identity.js';
 import {
   getFrozenClientToolchainManifestPath,
   getFrozenWatchdogPolicyTemplatePath,
@@ -1547,6 +1548,7 @@ export async function prepareDockerInfrastructure(
     const orientationDir = resolve(bundleDir, 'orientation');
     mkdirSync(orientationDir, { recursive: true });
     stageRuntimeTrust(orientationDir, ca.certPem);
+    stageGitIdentity(orientationDir, resolveHostGitIdentity(workspaceDir));
 
     if (
       runtimeKind === 'docker' &&

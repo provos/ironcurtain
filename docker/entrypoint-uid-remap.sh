@@ -130,3 +130,14 @@ if [ -f "$IRONCURTAIN_RUNTIME_CA" ]; then
     sudo -n update-ca-certificates >/dev/null || exit 1
   fi
 fi
+
+# Seed the container's global git identity from the host (issue #554). The
+# orientation mount is read-only, so copy the staged identity into the
+# writable home; repo-local git config still takes precedence over it.
+IRONCURTAIN_GITCONFIG=/etc/ironcurtain/gitconfig
+if [ -f "$IRONCURTAIN_GITCONFIG" ]; then
+  install -m 0644 "$IRONCURTAIN_GITCONFIG" "$HOME/.gitconfig" || {
+    echo '[ironcurtain] cannot install git identity config' >&2
+    exit 1
+  }
+fi
