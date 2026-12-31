@@ -1499,6 +1499,13 @@ const SERVER_CREDENTIAL_HINTS: Partial<Record<string, CredentialHint[]>> = {
       signupUrl: 'https://github.com/settings/tokens/new (classic token required)',
     },
   ],
+  floo: [
+    {
+      envVar: 'FLOO_KEY',
+      description: 'Floo API key',
+      signupUrl: 'https://app.getfloo.com/settings (API keys)',
+    },
+  ],
 };
 
 async function handleServerCredentials(resolved: ResolvedUserConfig, pending: UserConfig): Promise<void> {

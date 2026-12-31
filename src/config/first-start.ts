@@ -221,6 +221,45 @@ export async function runFirstStart(): Promise<void> {
     }
   }
 
+  // Step 5b: Optional Floo API key
+  p.log.info(
+    'The Floo MCP server lets the agent build and run production web apps ' +
+      '(hosting, Postgres, auth, scheduled jobs, storage).\n' +
+      'This requires a Floo API key. You can skip this and configure it later\n' +
+      'via `ironcurtain config` or by editing config.json directly.',
+  );
+  const flooCreds = existingConfig.serverCredentials.floo as Record<string, string> | undefined;
+  const existingFlooKey = flooCreds?.FLOO_KEY;
+  const setupFloo = await p.confirm({
+    message: existingFlooKey ? 'Update Floo API key?' : 'Configure Floo API key?',
+    initialValue: false,
+  });
+  handleCancel(setupFloo);
+
+  if (setupFloo) {
+    p.note(
+      'Create an API key under API keys at https://app.getfloo.com/settings\n' +
+        'Docs: https://getfloo.com/docs/guides/mcp',
+      'Floo API Key',
+    );
+    const flooKey = await p.text({
+      message: 'Floo API key:',
+      placeholder: existingFlooKey ? '(keep current)' : 'Enter your Floo API key',
+      validate: (val) => {
+        if (!val && !existingFlooKey) return 'API key is required';
+        return undefined;
+      },
+    });
+    handleCancel(flooKey);
+    const keyValue = (flooKey as string) || existingFlooKey;
+    if (keyValue) {
+      pending.serverCredentials = {
+        ...pending.serverCredentials,
+        floo: { ...(flooCreds ?? {}), FLOO_KEY: keyValue },
+      };
+    }
+  }
+
   // Step 6: Auto-approve for escalations
   p.log.info(
     'When the policy engine escalates a tool call, you are asked to approve or deny it.\n' +
